@@ -1,0 +1,35 @@
+- id: REQ-001
+  type: functional
+  statement: >
+    The API must retrieve insurance policies belonging to the specified
+    customer, identified by citizenId.
+  sourceRefs:
+    - { sourceId: SRC-002, section: "Acceptance Criteria 1" }
+  status: confirmed
+  confidence: high
+  impactedServices: [service-a]
+  notes: ""
+
+- id: REQ-002
+  type: validation
+  statement: >
+    citizenId must be exactly 13 digits; requests with any other format
+    must be rejected before calling any downstream dependency.
+  sourceRefs:
+    - { sourceId: SRC-001, section: "3.2 Input Validation" }
+  status: confirmed
+  confidence: high
+  impactedServices: [service-a]
+  notes: ""
+
+- id: REQ-003
+  type: functional
+  statement: >
+    Only policies with status ACTIVE must be returned, sorted by
+    coverageEndDate descending.
+  sourceRefs:
+    - { sourceId: SRC-001, section: "3.4 Business Rules" }
+  status: confirmed
+  confidence: high
+  impactedServices: [service-a]
+  notes: ""

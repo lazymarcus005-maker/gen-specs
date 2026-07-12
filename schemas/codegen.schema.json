@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "codegen.schema.json",
+  "title": "codegen.yml",
+  "description": "Per-API code generation instruction, per rewrite-prompt.md section 6.3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiId", "operationId", "method", "route", "readOrder",
+    "target", "architecture", "libraries", "generate",
+    "dependencies", "requirementRefs", "decisionRefs", "assumptions", "blockedBy"
+  ],
+  "properties": {
+    "apiId": { "type": "string", "pattern": "^API-[A-Z0-9-]+-[0-9]{2,}$" },
+    "operationId": { "type": "string", "minLength": 1 },
+    "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+    "route": { "type": "string", "pattern": "^/" },
+    "readOrder": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "description": "Relative paths, in the order the code generator must read them"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "featureFolder", "runtime"],
+      "properties": {
+        "project": { "type": "string" },
+        "featureFolder": { "type": "string" },
+        "runtime": { "type": "string" }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["style", "requestPattern", "handlerPattern", "resultPattern"],
+      "properties": {
+        "style": { "type": "string" },
+        "requestPattern": { "type": "string" },
+        "handlerPattern": { "type": "string" },
+        "resultPattern": { "type": "string" }
+      }
+    },
+    "libraries": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "generate": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["interface", "method"],
+        "properties": {
+          "interface": { "type": "string" },
+          "method": { "type": "string" }
+        }
+      }
+    },
+    "requirementRefs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^REQ-[0-9]{3,}$" }
+    },
+    "decisionRefs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^DEC-[0-9]{3,}$" }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "blockedBy": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^Q-[0-9]{3,}$" }
+    }
+  }
+}

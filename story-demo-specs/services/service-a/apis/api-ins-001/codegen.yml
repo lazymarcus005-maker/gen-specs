@@ -1,0 +1,45 @@
+apiId: API-INS-001
+operationId: GetInsurancePoliciesV1
+method: GET
+route: /v1/customers/{citizenId}/insurance-policies
+
+readOrder:
+  - spec.md
+  - mapping.md
+  - ../../contract.openapi.yml
+  - ../../../../diagrams/DIA-002-seq-get-policies.mmd
+
+target:
+  project: CXNTLAppMyInsurance
+  featureFolder: Features/InsurancePolicies/GetAllV1
+  runtime: dotnet-8
+
+architecture:
+  style: clean-architecture
+  requestPattern: cqrs
+  handlerPattern: IRequestHandler
+  resultPattern: ResultWrapper
+
+libraries:
+  validation: FluentValidation
+  mapping: Mapster
+  testing: xUnit
+  mocking: NSubstitute
+
+generate:
+  - endpoint
+  - request
+  - response
+  - validator
+  - handler
+  - dependency-client
+  - unit-tests
+
+dependencies:
+  - { interface: ICustomerService, method: GetCustomerAsync }
+  - { interface: IInsurancePlatformService, method: GetPoliciesAsync }
+
+requirementRefs: [REQ-001, REQ-002, REQ-003]
+decisionRefs: [DEC-001]
+assumptions: []
+blockedBy: []

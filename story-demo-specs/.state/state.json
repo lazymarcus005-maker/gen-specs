@@ -1,0 +1,16 @@
+{
+  "storyId": "STORY-1234",
+  "revision": 3,
+  "currentStage": "validate",
+  "status": "codegen-ready",
+  "stages": {
+    "ingest":   { "status": "passed", "attempt": 1 },
+    "extract":  { "status": "passed", "attempt": 1 },
+    "analyze":  { "status": "passed", "attempt": 1 },
+    "answer":   { "status": "passed", "attempt": 1 },
+    "generate": { "status": "passed", "attempt": 1 },
+    "validate": { "status": "passed", "attempt": 1 }
+  },
+  "blockingQuestions": [],
+  "invalidatedArtifacts": []
+}

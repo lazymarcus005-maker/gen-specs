@@ -1,0 +1,24 @@
+status: codegen-ready
+services:
+  service-a:
+    status: ready
+    gates:
+      noBlockingQuestions:
+        passed: true
+      requirementCoverage:
+        passed: true
+      fieldMappingCompleteness:
+        passed: true
+      dependencyContractCompleteness:
+        passed: true
+      errorCompleteness:
+        passed: true
+      gatewayRouteMapping:
+        passed: true
+      sizeBudget:
+        passed: true
+gateway:
+  status: ready
+  gates:
+    routeMapping:
+      passed: true

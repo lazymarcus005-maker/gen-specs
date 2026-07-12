@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: service-a
+  version: "1.0"
+paths:
+  /v1/customers/{citizenId}/insurance-policies:
+    get:
+      operationId: GetInsurancePoliciesV1
+      summary: Retrieve insurance policies belonging to the specified customer
+      parameters:
+        - name: citizenId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{13}$"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [policyId, productName, coverageEndDate]
+                      properties:
+                        policyId:
+                          type: string
+                        productName:
+                          type: string
+                        coverageEndDate:
+                          type: string
+                          format: date
+        "400":
+          description: Validation error
+        "404":
+          description: Customer not found
+        "504":
+          description: Dependency timeout

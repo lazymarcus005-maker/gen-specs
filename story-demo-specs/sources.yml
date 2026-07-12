@@ -1,0 +1,35 @@
+- id: SRC-001
+  filename: srs-insurance-v2.md
+  category: srs
+  precedence: 1
+  checksum: "sha256:157dd057cfa8493665c67e3732ec0c67889ddb15512f2b73e4239f6fdb1a3464"
+  importedAt: "2026-07-12T10:00:00+07:00"
+  status: extracted
+  relatedService: service-a
+  relatedFeature: insurance-policies
+  confidence: high
+  notes: ""
+
+- id: SRC-002
+  filename: user-story-get-policies.md
+  category: user-story
+  precedence: 1
+  checksum: "sha256:5b45d87ede6325e622364f66e60672a8381090bf1a8fd70bcd87d8279d9204e9"
+  importedAt: "2026-07-12T10:00:00+07:00"
+  status: extracted
+  relatedService: service-a
+  relatedFeature: insurance-policies
+  confidence: high
+  notes: ""
+
+- id: SRC-003
+  filename: existing-openapi.yml
+  category: openapi
+  precedence: 2
+  checksum: "sha256:40903caf085d8526cf3921ede27b692cbb489559e49d55416e81c6fa174cf5d3"
+  importedAt: "2026-07-12T10:05:00+07:00"
+  status: extracted
+  relatedService: service-a
+  relatedFeature: insurance-policies
+  confidence: medium
+  notes: "Legacy contract, superseded by SRS/User Story where they conflict"

@@ -1,0 +1,22 @@
+storyId: STORY-1234
+status: codegen-ready
+impactDiagram: diagrams/DIA-001-component-impact.mmd
+gateway:
+  affected: true
+  contract: gateway/gateway-contract.openapi.yml
+  spec: gateway/gateway-spec.md
+  status: ready
+services:
+- id: service-a
+  contract: services/service-a/contract.openapi.yml
+  status: ready
+  apis:
+  - id: API-INS-001
+    path: services/service-a/apis/api-ins-001/codegen.yml
+    status: ready
+    generationOrder: 1
+serviceGenerationOrder:
+- service-a
+sharedContext:
+  conventions: dotnet-8, clean-architecture, CQRS via MediatR
+openQuestions: []

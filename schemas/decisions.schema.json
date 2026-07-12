@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decisions.schema.json",
+  "title": "decisions.yml",
+  "description": "Decision log, per rewrite-prompt.md section 5.3",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "questionId", "decision", "answeredBy", "answeredAt", "invalidates"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^DEC-[0-9]{3,}$" },
+      "questionId": { "type": "string", "pattern": "^Q-[0-9]{3,}$" },
+      "decision": { "type": "string", "minLength": 1 },
+      "answeredBy": { "type": "string", "minLength": 1 },
+      "answeredAt": { "type": "string", "format": "date-time" },
+      "invalidates": {
+        "type": "array",
+        "description": "Relative paths of artifacts this decision invalidates; empty only if the decision affects no generated artifact yet",
+        "items": { "type": "string" }
+      }
+    }
+  }
+}

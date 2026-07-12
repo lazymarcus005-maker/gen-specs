@@ -1,0 +1,12 @@
+- id: Q-001
+  priority: blocking
+  question: >
+    เมื่อไม่พบ policy ของลูกค้า ระบบควรตอบ HTTP 200 พร้อม empty list
+    หรือ HTTP 404?
+  reason: User Story ไม่ได้ระบุ no-data behavior
+  affects: [REQ-001, services/service-a/apis/api-ins-001]
+  options:
+    - { id: A, value: "HTTP 200 with empty list", recommended: true }
+    - { id: B, value: "HTTP 404", recommended: false }
+  status: answered
+  answer: A

@@ -1,0 +1,16 @@
+openapi: 3.0.3
+info:
+  title: Public Gateway - Insurance Policies
+  version: "1.0"
+paths:
+  /public/v1/insurance-policies:
+    get:
+      operationId: GetInsurancePoliciesPublicV1
+      summary: Retrieve insurance policies for the authenticated customer
+      security:
+        - oauth2: []
+      responses:
+        "200":
+          description: OK
+        "500":
+          description: Internal error (generic body, no internal detail exposed)

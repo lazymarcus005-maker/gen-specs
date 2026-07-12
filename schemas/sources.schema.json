@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sources.schema.json",
+  "title": "sources.yml",
+  "description": "Source document index for a story workspace, per rewrite-prompt.md section 2",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "filename", "category", "precedence", "checksum", "status"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^SRC-[0-9]{3,}$" },
+      "filename": { "type": "string", "minLength": 1 },
+      "category": {
+        "type": "string",
+        "enum": [
+          "srs",
+          "user-story",
+          "acceptance-criteria",
+          "business-requirement",
+          "openapi",
+          "db-schema",
+          "dependency-spec",
+          "diagram",
+          "error-catalog",
+          "security-requirement",
+          "convention",
+          "mock",
+          "source-code",
+          "other"
+        ]
+      },
+      "precedence": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "description": "1=srs/user-story/acceptance-criteria/business-requirement, 2=openapi/db-schema/dependency-spec, 3=diagram, 4=convention, 5=other"
+      },
+      "checksum": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+      "importedAt": { "type": "string", "format": "date-time" },
+      "status": {
+        "type": "string",
+        "enum": ["registered", "extracted", "failed"]
+      },
+      "relatedService": { "type": "string" },
+      "relatedFeature": { "type": "string" },
+      "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+      "notes": { "type": "string" }
+    }
+  }
+}

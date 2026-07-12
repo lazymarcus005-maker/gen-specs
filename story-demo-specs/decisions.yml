@@ -1,0 +1,8 @@
+- id: DEC-001
+  questionId: Q-001
+  decision: Return HTTP 200 with an empty items array when no policies are found
+  answeredBy: user
+  answeredAt: "2026-07-12T11:30:00+07:00"
+  invalidates:
+    - services/service-a/apis/api-ins-001/spec.md
+    - services/service-a/contract.openapi.yml

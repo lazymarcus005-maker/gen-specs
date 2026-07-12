@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant C as Client
+    participant GW as Gateway
+    participant A as service-a
+    participant CUST as Customer API
+    participant INS as Insurance Platform
+
+    C->>GW: GET /public/v1/insurance-policies
+    GW->>A: GET /v1/customers/{citizenId}/insurance-policies
+    A->>CUST: GetCustomerAsync(citizenId)
+    CUST-->>A: customer or 404
+    A->>INS: GetPoliciesAsync(customerId)
+    INS-->>A: policies[]
+    A-->>GW: 200 items[] (sorted, active only)
+    GW-->>C: 200 items[]

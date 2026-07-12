@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "questions.schema.json",
+  "title": "questions.yml",
+  "description": "Open and answered questions, per rewrite-prompt.md section 5.2",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "priority", "question", "reason", "affects", "status", "answer"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^Q-[0-9]{3,}$" },
+      "priority": { "type": "string", "enum": ["blocking", "important", "optional"] },
+      "question": { "type": "string", "minLength": 1 },
+      "reason": { "type": "string", "minLength": 1 },
+      "affects": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string" }
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "value"],
+          "properties": {
+            "id": { "type": "string" },
+            "value": { "type": "string" },
+            "recommended": { "type": "boolean" }
+          }
+        }
+      },
+      "status": { "type": "string", "enum": ["open", "answered"] },
+      "answer": { "type": ["string", "null"] }
+    }
+  }
+}

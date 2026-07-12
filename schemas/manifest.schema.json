@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "manifest.yml",
+  "description": "Story-level entry point for the code generator, per rewrite-prompt.md section 7",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["storyId", "status", "gateway", "services", "serviceGenerationOrder", "sharedContext", "openQuestions"],
+  "properties": {
+    "storyId": { "type": "string", "pattern": "^STORY-[0-9]{3,}$" },
+    "status": { "type": "string", "enum": ["in-progress", "waiting-for-user", "blocked", "codegen-ready"] },
+    "impactDiagram": { "type": "string" },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["affected"],
+      "properties": {
+        "affected": { "type": "boolean" },
+        "contract": { "type": "string" },
+        "spec": { "type": "string" },
+        "status": { "type": "string", "enum": ["ready", "blocked", "not-applicable"] }
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "contract", "status", "apis"],
+        "properties": {
+          "id": { "type": "string" },
+          "contract": { "type": "string" },
+          "status": { "type": "string", "enum": ["ready", "blocked", "in-progress"] },
+          "apis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "path", "status", "generationOrder"],
+              "properties": {
+                "id": { "type": "string" },
+                "path": { "type": "string" },
+                "status": { "type": "string", "enum": ["ready", "blocked", "in-progress"] },
+                "generationOrder": { "type": "integer", "minimum": 1 },
+                "blockedBy": {
+                  "type": "array",
+                  "items": { "type": "string", "pattern": "^Q-[0-9]{3,}$" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "serviceGenerationOrder": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "sharedContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conventions": { "type": "string" }
+      }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^Q-[0-9]{3,}$" }
+    }
+  }
+}

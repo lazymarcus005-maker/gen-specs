@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "requirements.schema.json",
+  "title": "requirements.yml",
+  "description": "Extracted and normalized requirements, per rewrite-prompt.md section 5.1",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "type", "statement", "sourceRefs", "status", "confidence"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^REQ-[0-9]{3,}$" },
+      "type": {
+        "type": "string",
+        "enum": [
+          "functional",
+          "non-functional",
+          "validation",
+          "error",
+          "security",
+          "data",
+          "integration",
+          "performance",
+          "constraint",
+          "assumption"
+        ]
+      },
+      "statement": { "type": "string", "minLength": 1 },
+      "sourceRefs": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sourceId"],
+          "properties": {
+            "sourceId": { "type": "string", "pattern": "^SRC-[0-9]{3,}$" },
+            "section": { "type": "string" }
+          }
+        }
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "extracted",
+          "normalized",
+          "assumed",
+          "needs-confirmation",
+          "confirmed",
+          "conflicted",
+          "deprecated",
+          "blocked"
+        ]
+      },
+      "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+      "impactedServices": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "notes": { "type": "string" }
+    }
+  }
+}
