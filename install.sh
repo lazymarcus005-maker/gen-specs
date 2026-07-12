@@ -167,7 +167,8 @@ fi
 echo
 echo "Done."
 if [ "$MODE" = "global" ]; then
-  echo "Installed globally -- /spec-init, /spec-add, /spec-run, /spec-answer, /spec-status"
+  echo "Installed globally -- /spec-init, /spec-add, /spec-run, /spec-answer, /spec-status,"
+  echo "/spec-export-issues, /spec-sync-issues"
   echo "are now available in every project you open with Claude Code."
 else
   echo "Installed into: $(cd "$TARGET_DIR" && pwd)"

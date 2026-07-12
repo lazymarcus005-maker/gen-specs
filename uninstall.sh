@@ -51,7 +51,7 @@ COMMANDS_DIR="$CLAUDE_DIR/commands"
 SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 
 AGENT_FILES="extractor.md gap-analyzer.md contract-writer.md spec-writer.md"
-COMMAND_FILES="spec-init.md spec-add.md spec-run.md spec-answer.md spec-status.md"
+COMMAND_FILES="spec-init.md spec-add.md spec-run.md spec-answer.md spec-status.md spec-export-issues.md spec-sync-issues.md"
 
 echo "API Spec Pipeline uninstaller"
 echo "  mode:        $MODE"

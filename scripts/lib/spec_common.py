@@ -95,7 +95,7 @@ def iter_artifact_files(story_root: Path):
     """Yield every artifact file in a story workspace that is subject to
     validation (excludes .state/ internals and validation-report.yml itself,
     which is a script output, not an input)."""
-    skip_dirs = {".state"}
+    skip_dirs = {".state", ".issues"}
     for path in sorted(story_root.rglob("*")):
         if not path.is_file():
             continue

@@ -1,86 +1,71 @@
-# วิธีใช้งาน API Spec Pipeline
+# วิธีใช้งาน — ตั้งแต่ Design จนถึง Export Git Issue
 
-คู่มือผู้ใช้งาน — สำหรับการออกแบบระบบเต็ม อ่าน [rewrite-prompt.md](rewrite-prompt.md); สำหรับ implementation plan อ่าน [HANDOFF.md](HANDOFF.md)
+คู่มือผู้ใช้งาน แบ่งเป็น 2 ส่วนที่**แยกขาดจากกัน**:
+
+| ส่วน | ทำอะไร | จบที่ไหน |
+|---|---|---|
+| [Part 1: API Spec Pipeline](#part-1-api-spec-pipeline-design--spec) | รับ SRS/User Story → ผลิตชุด spec ที่พร้อม generate code | `manifest.yml` มี `status: codegen-ready` |
+| [Part 2: Git Issue Export](#part-2-git-issue-export-spec--issues) | แปลง spec package ที่พร้อมแล้ว → Git Issues ให้ coder agent หยิบไปทำทีละใบ | Issue ถูกสร้างและ sync ถูกต้อง |
+
+สองส่วนนี้ใช้ state คนละที่ (`.state/` vs `.issues/`) ลบฝั่งหนึ่งทิ้งอีกฝั่งไม่กระทบ — เอกสารออกแบบเต็มอยู่ที่ [rewrite-prompt.md](rewrite-prompt.md) (Part 1) และ [feature-work-git-issue.md](feature-work-git-issue.md) (Part 2)
 
 ---
 
-## นี่คืออะไร
+# การติดตั้ง (ครั้งเดียว ใช้ได้ทั้งสองส่วน)
 
-Pipeline ที่รับ SRS/User Story และเอกสารประกอบ แล้วผลิต **ชุด specification ขนาดเล็กที่สุดที่เพียงพอ** ให้ LLM ขนาดกลาง generate code ของ Web API ได้ถูกต้องในระดับ logic โดยไม่ต้องกลับไปอ่าน source เดิม
+## สิ่งที่ต้องมีก่อน
 
-ทำงานผ่าน slash command ใน Claude Code ทั้งหมด ไม่มี web UI ไม่มี database — ทุกอย่างเป็นไฟล์ Markdown/YAML บน filesystem (commit เข้า Git ได้ปกติ)
+| ของ | ใช้ทำอะไร | จำเป็นเมื่อ |
+|---|---|---|
+| Python 3.10+ พร้อม `pyyaml`, `jsonschema` (`pip install pyyaml jsonschema`) | scripts ทุกตัว | ทั้งสองส่วน |
+| Git Bash หรือ shell ที่มี `bash` | รัน `install.sh` | ติดตั้ง |
+| โปรเจกต์เป้าหมายเป็น **git repository** | pin commit SHA ลง Issue | Part 2 |
+| [GitHub CLI (`gh`)](https://cli.github.com/) + `gh auth login` แล้ว | สร้าง/แก้/อ่านสถานะ Issue | Part 2 — `--live` ทุกคำสั่ง และ dry-run ของ `/spec-sync-issues` (ต้องอ่านสถานะ Issue จริงเพื่อจัดประเภท; dry-run ของ `/spec-export-issues` ไม่ต้องใช้) |
 
----
-
-## 1. ติดตั้ง
-
-### สิ่งที่ต้องมีก่อน
-
-- Python 3.10+ พร้อม `pyyaml` และ `jsonschema` (`pip install pyyaml jsonschema`)
-- Git Bash (มากับ Git for Windows) หรือ shell ที่มี `bash` — ใช้รัน `install.sh`
-
-### ติดตั้งเข้าโปรเจกต์เดียว (workspace mode — แนะนำ)
+## ติดตั้งเข้าโปรเจกต์เดียว (แนะนำ)
 
 ```bash
-cd /path/to/this/gen-specs/repo
+cd /path/to/gen-specs
 ./install.sh --target /path/to/your/project
 ```
 
-หรือถ้ารันจากในโปรเจกต์เป้าหมายอยู่แล้ว ไม่ต้องใส่ `--target` (ค่า default คือ current directory):
-
-```bash
-cd /path/to/your/project
-/path/to/gen-specs/install.sh
-```
-
-ติดตั้งแล้วจะได้ในโปรเจกต์เป้าหมาย:
+ได้ในโปรเจกต์เป้าหมาย:
 
 ```text
 your-project/
 └── .claude/
     ├── agents/           # extractor, gap-analyzer, contract-writer, spec-writer
-    ├── commands/         # spec-init, spec-add, spec-run, spec-answer, spec-status
-    ├── settings.json     # hook สำหรับ validate spec artifact อัตโนมัติ
-    └── spec-pipeline/    # scripts + schemas (self-contained ไม่ปนกับโค้ดของโปรเจกต์)
+    ├── commands/         # spec-init, spec-add, spec-run, spec-answer, spec-status,
+    │                     # spec-export-issues, spec-sync-issues
+    ├── settings.json     # hook validate spec artifact อัตโนมัติ
+    └── spec-pipeline/    # scripts + schemas (self-contained)
 ```
 
-### ติดตั้งแบบ global (ใช้ได้ทุกโปรเจกต์)
+ติดตั้งแบบ global ทุกโปรเจกต์: `./install.sh --global` / ถอน: `./uninstall.sh` (มี `--dry-run` ทั้งคู่)
 
-```bash
-./install.sh --global
-```
-
-ติดตั้งเข้า `~/.claude/` แทน — slash command จะพร้อมใช้ทุกครั้งที่เปิด Claude Code ไม่ว่าจะอยู่โปรเจกต์ไหน
-
-### หลังติดตั้ง — สำคัญ
-
-Claude Code จะยังไม่เห็น agent/hook ที่เพิ่งติดตั้งจนกว่าจะ **เปิดเมนู `/hooks` สักครั้ง หรือ restart session** (ข้อจำกัดของตัว config watcher ไม่ใช่การติดตั้งพัง) ทำอย่างใดอย่างหนึ่งก่อนเริ่มใช้งานจริง
-
-### ถอนการติดตั้ง
-
-```bash
-./uninstall.sh --target /path/to/your/project    # หรือ --global
-```
-
-ลบเฉพาะไฟล์ที่ installer สร้างเท่านั้น (agent/command ตามชื่อเป๊ะ, hook เฉพาะ entry ของเรา) — agent/command/hook อื่นที่คุณมีอยู่เดิมและ story workspace (`story-*-specs/`) จะไม่ถูกแตะเลย ใช้ `--dry-run` ดูก่อนได้ทั้งสองสคริปต์
+> **หลังติดตั้ง — สำคัญ**: Claude Code จะยังไม่เห็น agent/command/hook ใหม่จนกว่าจะเปิดเมนู `/hooks` สักครั้งหรือ restart session
 
 ---
 
-## 2. Workflow ภาพรวม
+# Part 1: API Spec Pipeline (Design → Spec)
+
+## 1.1 นี่คืออะไร
+
+Pipeline ที่รับ SRS/User Story และเอกสารประกอบ แล้วผลิต**ชุด specification ขนาดเล็กที่สุดที่เพียงพอ**ให้ LLM ขนาดกลาง generate code ของ Web API ได้ถูกต้องในระดับ logic โดยไม่ต้องกลับไปอ่าน source เดิม — ทุกอย่างเป็นไฟล์ Markdown/YAML บน filesystem, commit เข้า Git ได้ปกติ
+
+## 1.2 คำสั่งที่ใช้
 
 ```text
 /spec-init      สร้าง workspace ใหม่
 /spec-add       ลงทะเบียนเอกสารต้นทาง (SRS, User Story, OpenAPI เก่า, ฯลฯ)
 /spec-run       รัน pipeline: ingest → extract → analyze → answer → generate → validate
-/spec-answer    ตอบคำถามที่ระบบถามระหว่างทาง (ทำซ้ำได้เรื่อยๆ จนกว่าจะครบ)
-/spec-status    เช็คสถานะปัจจุบัน ไม่แก้ไขอะไร
+/spec-answer    ตอบคำถามที่ระบบถามระหว่างทาง
+/spec-status    เช็คสถานะปัจจุบัน (read-only)
 ```
 
-`/spec-run` จะหยุดเองทุกครั้งที่ต้องการคำตอบจากคุณ (เจอ blocking question) — ตอบผ่าน `/spec-answer` แล้วเรียก `/spec-run` ซ้ำเพื่อไปต่อ ระบบ**resume จาก stage ล่าสุดที่ผ่านเสมอ** ไม่ต้องเริ่มใหม่
+`/spec-run` หยุดเองทุกครั้งที่ต้องการคำตอบจากคุณ (blocking question) — ตอบด้วย `/spec-answer` แล้วเรียก `/spec-run` ซ้ำ ระบบ **resume จาก stage ล่าสุดที่ผ่านเสมอ** ไม่เริ่มใหม่
 
----
-
-## 3. ตัวอย่างการใช้งานจริงทั้งชุด
+## 1.3 ตัวอย่างใช้งานจริงทั้งชุด
 
 ```text
 /spec-init 1234
@@ -90,12 +75,12 @@ Claude Code จะยังไม่เห็น agent/hook ที่เพิ�
 ```text
 /spec-add 1234 ./docs/srs-claims.md ./docs/user-story-claims.md
 ```
-→ ระบบอ่านไฟล์ อ่านพอรู้ว่าเป็น SRS/User Story แล้วลงทะเบียนพร้อม precedence ที่ถูกต้อง (SRS/User Story = precedence 1 คือ source of truth)
+→ ลงทะเบียน source พร้อม precedence ที่ถูกต้อง (SRS/User Story = precedence 1 = source of truth)
 
 ```text
 /spec-run 1234
 ```
-→ ไล่ผ่าน `ingest` → `extract` (ได้ requirements.yml) → `analyze` (ได้ questions.yml) แล้วหยุด พร้อมแสดงคำถามที่ blocking ให้ตอบ เช่น:
+→ ไล่ `ingest` → `extract` (requirements.yml) → `analyze` (questions.yml) แล้วหยุดพร้อมคำถาม เช่น:
 
 ```text
 Q-001 [blocking]: เมื่อไม่พบข้อมูล ควรตอบ HTTP 200 + empty list หรือ HTTP 404?
@@ -105,81 +90,237 @@ Q-001 [blocking]: เมื่อไม่พบข้อมูล ควรต�
 ```text
 /spec-answer 1234 Q-001 A
 ```
-→ บันทึก decision, ตอบซ้ำจนกว่า blocking question จะหมด
+→ บันทึก decision — ตอบซ้ำจนกว่า blocking question จะหมด
 
 ```text
 /spec-run 1234
 ```
-→ เรียกซ้ำ: stage `answer` ผ่าน (ไม่มี blocking question ค้าง) → `generate` (ได้ OpenAPI contract + spec.md/mapping.md/codegen.yml ต่อ API) → `validate` (เช็ค consistency + คำนวณ readiness) → รายงานผล
+→ เรียกซ้ำ: `answer` ผ่าน → `generate` (OpenAPI contract + spec.md/mapping.md/codegen.yml ต่อ API) → `validate` → รายงานผล
+
+เมื่อ `manifest.yml` มี **`status: codegen-ready`** = Part 1 จบ พร้อมไป Part 2
+
+## 1.4 Output ที่ได้
+
+```text
+story-1234-specs/
+├── manifest.yml              ← entry point หลัก
+├── sources.yml / requirements.yml / questions.yml / decisions.yml
+├── diagrams/                    diagram แยกไฟล์ (ถ้ามี)
+├── gateway/                     gateway contract (เฉพาะเมื่อ expose ออกนอกจริง)
+├── services/<service>/
+│   ├── contract.openapi.yml     shape/type ทั้ง service (source เดียว)
+│   └── apis/<api>/
+│       ├── spec.md              behavior, validation, errors, acceptance criteria
+│       ├── mapping.md           field mapping + dependency contract
+│       └── codegen.yml          instruction ตรงสำหรับ code generator (มี readOrder)
+├── validation-report.yml        ผล readiness gate รายละเอียด
+└── .state/                      state ภายในของ pipeline — ห้ามแก้เอง
+```
+
+## 1.5 อ่านผล readiness
+
+`/spec-status` หรือเปิด `validation-report.yml` — ทุก gate ต้องผ่าน**หมด**ถึงจะ `ready` (ไม่ใช้คะแนนเฉลี่ย), `items` บอกตรงๆ ว่าติดอะไร ส่วนใหญ่แก้ด้วย `/spec-answer` เพิ่ม Service ที่ `ready` แล้ว**ไปต่อได้ทันที ไม่ต้องรอ service ที่ยัง blocked**
+
+---
+
+# Part 2: Git Issue Export (Spec → Issues)
+
+## 2.1 นี่คืออะไร
+
+แปลง spec package ที่ `codegen-ready` แล้วให้เป็น **Git Issues** ที่ code generator agent หยิบไปทำงานได้ทีละใบ
+
+หลักการที่ต้องรู้ก่อนใช้:
+
+- **Issue เป็น pointer ไม่ใช่สำเนา** — ใน Issue ไม่มีเนื้อ spec เลย มีแค่ path + **commit SHA ที่ pin ไว้** source of truth อยู่ที่ไฟล์ใน `story-*-specs/` ที่เดียว
+- **Dry-run เป็นค่า default** — ไม่ใส่ `--live` = ไม่มีอะไรถูกยิงออกไปจริง ปลอดภัย 100%
+- **Idempotent** — รันซ้ำกี่ครั้งก็ไม่สร้าง Issue ซ้ำ (จับคู่ด้วย `spec-issue-meta` ที่ฝังท้าย body)
+- **ทีละ service** — export เฉพาะ service ที่ `ready` และต้อง confirm ราย service ก่อนยิงจริง
+
+## 2.2 เงื่อนไขก่อน export ได้ (script ตรวจให้ทุกครั้ง)
+
+| เงื่อนไข | ไม่ผ่านแล้วต้องทำอะไร |
+|---|---|
+| `manifest.yml` เป็น `codegen-ready` (หรือ service เป้าหมายเป็น `ready`) | กลับไป `/spec-run` / `/spec-status` ใน Part 1 |
+| spec package **commit เข้า git แล้ว** (working tree สะอาด) | `git add … && git commit` ก่อน — SHA ที่ pin ต้องชี้เนื้อหาที่มีจริงถาวร |
+| `gh` login แล้ว + เข้าถึง repo ได้ (export: เฉพาะ `--live` / sync: ทุกครั้ง) | `gh auth login` |
+
+## 2.3 Issue ที่จะได้ต่อ 1 service
+
+```text
+Issue #41  [scaffold] service-a: project scaffold + shared dependencies
+Issue #42  [api] API-INS-001: GetInsurancePoliciesV1     ← Blocked by: #41
+Issue #43  [api] API-INS-002: ...                        ← Blocked by: #41
+```
+
+- **Scaffold issue** ต้องเสร็จก่อน: โครง project + DI + shared interface ทุกตัว (รวบจาก `dependencies` ใน codegen.yml ทั้ง service) — กัน agent หลายตัวชนกันบน shared files
+- **Per-API issue**: 1 ใบ = 1 `codegen.yml` เป๊ะๆ
+- Labels อัตโนมัติ: `spec-gen`, `service:<name>`, `apiId:<id>`, `type:scaffold|api`
+
+## 2.4 ตัวอย่างใช้งานจริง: export ครั้งแรก
+
+**ขั้นที่ 1 — commit spec package ก่อนเสมอ**
+
+```bash
+git add story-1234-specs
+git commit -m "spec package for STORY-1234"
+```
+
+**ขั้นที่ 2 — ดู plan (dry-run, ไม่ยิงอะไรจริง)**
+
+```text
+/spec-export-issues 1234
+```
+
+ได้ plan เต็มๆ ให้ดูก่อน:
+
+```text
+Export plan @ fd351b3  [DRY-RUN (no issue will be created -- pass --live to execute)]
+
+service service-a: 2 issue(s)
+  + [create] [scaffold] service-a: project scaffold + shared dependencies
+      labels: spec-gen, service:service-a, type:scaffold
+  + [create] [api] API-INS-001: GetInsurancePoliciesV1
+      labels: spec-gen, service:service-a, apiId:API-INS-001, type:api  blockedBy: scaffold
+```
+
+**ขั้นที่ 3 — ยิงจริง**
+
+```text
+/spec-export-issues 1234 --live
+```
+
+ระบบจะแสดง plan อีกครั้ง แล้ว**ถามยืนยันทีละ service** ตาม `serviceGenerationOrder` — ตอบยืนยันแล้วจึงสร้าง Issue จริง แล้วรายงานเลขที่ได้:
+
+```text
+exported service service-a:
+  + #41 [scaffold] service-a: project scaffold + shared dependencies (created)
+  + #42 [api] API-INS-001: GetInsurancePoliciesV1 (created)
+```
+
+export เฉพาะ service เดียวก็ได้: `/spec-export-issues 1234 service-a --live`
+
+**หน้าตา Issue ที่ได้** (per-API) — สังเกตว่าไม่มีเนื้อ spec เลย มีแต่ pointer:
+
+```markdown
+## API-INS-001: GetInsurancePoliciesV1
+
+**Blocked by:** #41
+
+**Spec package (source of truth):** `story-1234-specs` @ `fd351b3...`
+**Read order** (อ่านตามลำดับนี้เท่านั้น ไม่ต้องอ่านไฟล์อื่น):
+1. `story-1234-specs/services/service-a/apis/api-ins-001/codegen.yml`
+2. `story-1234-specs/services/service-a/apis/api-ins-001/spec.md`
+3. `story-1234-specs/services/service-a/apis/api-ins-001/mapping.md`
+4. `story-1234-specs/services/service-a/contract.openapi.yml` (เฉพาะ operationId: GetInsurancePoliciesV1)
+
+### Tasks
+- [ ] endpoint + request/response
+- [ ] validator (ตาราง Validation ใน spec.md)
+- [ ] handler (ตาม Behavior steps ใน spec.md ทุกข้อ)
+- [ ] dependency client (ตาม Dependencies ใน mapping.md)
+- [ ] unit tests ครอบ Acceptance Criteria ทุกข้อใน spec.md
+
+### Rules for the coding agent
+...
+
+<!-- spec-issue-meta: {"storyId":"STORY-1234","apiId":"API-INS-001","specSha":"fd351b3..."} -->
+```
+
+**ผลข้างเคียงในโปรเจกต์**: เกิดโฟลเดอร์ `story-1234-specs/.issues/`
+
+```text
+.issues/
+├── issues-state.json    ← snapshot ปัจจุบัน: service ไหน export แล้ว ได้ Issue เบอร์อะไร pin SHA ไหน
+└── issues.log.jsonl     ← audit log ทุก action ที่ยิงออก tracker (append-only)
+```
+
+ห้ามแก้สองไฟล์นี้เอง — และถ้าลบทั้งโฟลเดอร์ทิ้ง Pipeline Part 1 ไม่กระทบเลย รวมถึงรัน export ซ้ำก็ยังไม่สร้าง Issue ซ้ำ (ระบบค้น `spec-issue-meta` บน tracker เป็น fallback)
+
+## 2.5 ตัวอย่างใช้งานจริง: spec เปลี่ยนหลัง export (sync)
+
+สถานการณ์: มี decision ใหม่ → `/spec-answer` → `/spec-run` regenerate → commit ใหม่ — Issue ที่ export ไปแล้วจะค้างอยู่ที่ SHA เก่า
+
+```text
+/spec-sync-issues 1234
+```
+
+dry-run แสดงก่อนว่าจะเกิดอะไรกับใบไหน:
+
+```text
+Sync plan -> a9c21f0  [DRY-RUN -- pass --live to execute]
+
+  #42 API-INS-001 [service-a]: re-pin body SHA + comment
+      changed: story-1234-specs/services/service-a/apis/api-ins-001/spec.md
+```
+
+พอใจแล้วค่อย:
+
+```text
+/spec-sync-issues 1234 --live
+```
+
+กติกาที่ script ทำให้อัตโนมัติ:
+
+| สภาพ Issue | สิ่งที่เกิด |
+|---|---|
+| open, ยังไม่มีใครแตะ | อัปเดต pinned SHA ใน body + comment รายชื่อไฟล์ที่เปลี่ยน |
+| open, มีคนทำงานอยู่ (มี comment) | **ไม่แตะ body** — comment แจ้ง + ติด label `spec-updated` ให้คนตัดสินเอง |
+| body ถูกแก้เองบน tracker (diverged) | **ไม่เขียนทับเด็ดขาด** — รายงานว่า diverged + comment + label |
+| closed ไปแล้ว (โค้ด merge แล้ว) | เปิด Issue ใหม่ `type:rework` อ้างใบเดิม |
+| ไฟล์ spec ของ API หายไปจาก HEAD (ถูกลบ/ย้าย) | comment แจ้ง + label `spec-updated` ให้คนตัดสิน — ไม่เขียนทับ ไม่ crash |
+| ไฟล์ใน read order ไม่เปลี่ยน | **ไม่แตะเลย** — ไม่มี mass-update |
+| เคย comment แจ้งสำหรับ SHA นี้ไปแล้ว | ข้าม — รัน `--live` ซ้ำไม่ comment ซ้ำ (เช็คจาก audit log) |
+
+Service ที่มี Issue ค้างแบบ "แจ้งอย่างเดียว" (คนกำลังทำ/diverged/ไฟล์หาย) จะถูกบันทึกเป็น `out-of-sync` ใน `issues-state.json` — กลับเป็น `exported` เองเมื่อ sync รอบถัดไปอัปเดตได้ครบทุกใบ
+
+> **หมายเหตุ**: dry-run ของ sync ต้องอ่านสถานะ Issue จาก GitHub (read-only) จึงต้อง `gh auth login` แล้ว — แต่ยังไม่มีอะไรถูกเขียน/comment ออกไปจนกว่าจะ `--live`
+
+## 2.6 เช็คสถานะ + spec-gap loop
 
 ```text
 /spec-status 1234
 ```
-→ เช็คได้ทุกเมื่อว่าติดอะไรอยู่ โดยไม่แก้ไขอะไร
 
-เมื่อ `manifest.yml` มี `status: codegen-ready` แปลว่าเอกสารพร้อมส่งให้ code generator แล้ว
+นอกจากสถานะ pipeline เดิม จะรายงานเพิ่ม: service ไหน export แล้ว, Issue เบอร์อะไร open/closed, pinned SHA ตามหลัง HEAD หรือไม่ (= ควร sync), และมี Issue `spec-gap` ค้างกี่ใบ
 
----
-
-## 4. Output ที่ได้
+**spec-gap loop**: เมื่อ coding agent เจอ spec ไม่พอ/ขัดแย้งกัน มันจะ comment บน Issue + ติด label `spec-gap` แล้วหยุด — ขาไหลกลับคือ:
 
 ```text
-story-1234-specs/
-├── manifest.yml              ← entry point หลัก ให้ code generator เริ่มอ่านที่นี่
-├── sources.yml                 source ต้นทางทั้งหมด + precedence
-├── requirements.yml             requirement แบบ atomic พร้อม source reference
-├── questions.yml / decisions.yml   คำถาม-คำตอบ พร้อม traceability
-├── diagrams/                    diagram แยกไฟล์ (ถ้ามี — ไม่บังคับสร้าง)
-├── gateway/                     gateway contract (สร้างเฉพาะเมื่อ API ถูก expose ออกนอกจริง)
-├── services/<service>/
-│   ├── contract.openapi.yml     shape/type ของ API ทั้งหมดใน service นี้ (source เดียว)
-│   └── apis/<api>/
-│       ├── spec.md              behavior, validation, errors, acceptance criteria
-│       ├── mapping.md           field mapping + dependency contract
-│       └── codegen.yml          instruction ตรงสำหรับ code generator
-├── validation-report.yml        ผล consistency check + readiness gate รายละเอียด
-└── .state/                      state ภายใน (resume/retry) — ไม่ต้องแก้เอง
+อ่านคำถามใน comment ของ Issue
+    → /spec-answer 1234 Q-xxx <คำตอบ>        (กลับเข้า Part 1)
+    → /spec-run 1234                          (regenerate spec)
+    → git commit
+    → /spec-sync-issues 1234 --live           (Issue ใบนั้นกลับมา up-to-date เอง)
 ```
 
-**ให้ code generator ใช้งานยังไง**: ชี้มันไปที่ `manifest.yml` ก่อน มันจะเห็นรายชื่อ service/API และ path ของแต่ละ `codegen.yml` แต่ละ `codegen.yml` มี `readOrder` บอกว่าต้องอ่านไฟล์ไหนบ้างสำหรับ API นั้นตัวเดียว (ปกติแค่ 3-4 ไฟล์) — ไม่ต้องอ่าน source เอกสารเดิมเลย
+## 2.7 กติกาความปลอดภัย (ระบบบังคับให้ ไม่ต้องจำ)
+
+- ไม่มี `--live` = ไม่มีอะไรถูกยิงจริง — เห็น plan ครบก่อนเสมอ
+- `--live` ระดับ script ต้องระบุ `--service` เสมอ (ยิงทีละ service เท่านั้น — command ถามยืนยันให้ทีละตัว)
+- export จาก working tree ที่แก้ค้างอยู่ไม่ได้ — ต้อง commit ก่อน
+- script **ไม่มีคำสั่งปิด Issue** — การปิด = ตัดสินว่างานเสร็จ เป็นหน้าที่คน/CI
+- ทุก action ที่แตะ tracker มี record ใน `issues.log.jsonl` ตรวจย้อนได้หมด
+- ไม่แตะ `.state/` ของ Part 1 เด็ดขาด
 
 ---
 
-## 5. อ่านผล readiness ยังไง
-
-`/spec-status` หรือเปิด `validation-report.yml` เอง จะเห็น per-service gate:
-
-```yaml
-status: blocked
-services:
-  claims-service:
-    status: blocked
-    gates:
-      noBlockingQuestions: { passed: false, items: [Q-003] }
-      dependencyContractCompleteness: { passed: true }
-      ...
-```
-
-ทุก gate ต้องผ่าน**หมด**ถึงจะ `ready` (ไม่ใช้คะแนนเฉลี่ย) — `items` บอกตรงๆ ว่าติดอะไร ส่วนใหญ่แก้ด้วย `/spec-answer` เพิ่ม
-
-Service ที่ `ready` แล้วใช้งานได้ทันที **ไม่ต้องรอ service อื่นที่ยัง blocked**
-
----
-
-## 6. Troubleshooting
+# Troubleshooting รวม
 
 | อาการ | สาเหตุ | แก้ |
 |---|---|---|
-| `Agent type 'extractor' not found` | เพิ่งติดตั้ง/อัปเดต ยังไม่ reload | เปิด `/hooks` หรือ restart session |
-| hook ไม่ทำงานเวลาแก้ไฟล์ | เดียวกับข้างบน | เดียวกับข้างบน |
-| `/spec-run` ค้างที่ stage เดิมซ้ำๆ | validation ล้มเหลว | อ่าน error ที่แสดง มักเป็น schema/link violation — ให้ agent แก้ไฟล์นั้นแล้วรันใหม่ |
-| service ไม่ `ready` ทั้งที่ตอบคำถามครบแล้ว | gate อื่นที่ไม่ใช่ question ยังไม่ผ่าน (เช่น field ไม่มี mapping) | ดู `items` ใน `validation-report.yml` ตรงๆ |
-| แก้ไฟล์ใน `story-*-specs/` แล้วโดน block | hook เจอ schema/budget violation จริง | อ่าน reason ที่ hook ส่งกลับ แก้ตามนั้น ไม่ใช่ bug |
+| `Agent type 'extractor' not found` / command ไม่ขึ้น | เพิ่งติดตั้ง ยังไม่ reload | เปิด `/hooks` หรือ restart session |
+| `/spec-run` ค้าง stage เดิมซ้ำๆ | validation ล้มเหลว | อ่าน error — มักเป็น schema/link violation ให้แก้ไฟล์นั้นแล้วรันใหม่ |
+| service ไม่ `ready` ทั้งที่ตอบคำถามครบ | gate อื่นไม่ผ่าน (เช่น field ไม่มี mapping) | ดู `items` ใน `validation-report.yml` |
+| แก้ไฟล์ใน `story-*-specs/` แล้วโดน block | hook เจอ schema/budget violation จริง | อ่าน reason แล้วแก้ตามนั้น ไม่ใช่ bug |
+| export ฟ้อง `uncommitted changes` | spec ยังไม่ commit | `git add` + `git commit` แล้วรันใหม่ |
+| export ฟ้อง `tracker not reachable` | `gh` ยังไม่ login หรือ repo ผิด | `gh auth login` / ระบุ `--repo org/repo` |
+| export ฟ้อง `cannot derive tracker repo` | โปรเจกต์ไม่มี origin remote | ส่ง `--repo org/repo` ให้ script ตรง ๆ |
+| sync รายงาน `DIVERGED` | มีคนแก้ body Issue เองบน tracker | ตั้งใจให้เป็นแบบนี้ — เข้าไปดู Issue แล้วตัดสินเอง ระบบจะไม่เขียนทับให้ |
+| ลบ `.issues/` ทิ้งไปแล้ว | ไม่เป็นไร | รัน export ซ้ำ — ระบบ rebuild state จาก `spec-issue-meta` บน tracker ไม่สร้างใบซ้ำ |
 
----
+# ข้อจำกัดที่รู้อยู่แล้ว
 
-## 7. ข้อจำกัดที่รู้อยู่แล้ว
-
-- `contract-writer`/`spec-writer` เพิ่งถูกสร้าง ต้อง reload session ก่อนใช้งานจริงครั้งแรก (ดูข้อ Troubleshooting)
-- ไฟล์จากรูป/สแกน (PDF/image) ต้องให้ agent อ่านเองระหว่าง `/spec-add` แล้ว mark-extracted — คุณภาพต่ำกว่าไฟล์ text ให้ตรวจ confidence ที่บันทึกไว้
-- Diagram เป็นภาพประกอบ ไม่ใช่ source of truth เสมอ — ขัดกับ spec.md ให้เชื่อ spec.md
+- Tracker รองรับ **GitHub (`gh` CLI) เท่านั้น** — GitLab ออกแบบ interface รอไว้แล้วแต่ยังไม่ implement
+- ไฟล์จากรูป/สแกน (PDF/image) คุณภาพ extract ต่ำกว่าไฟล์ text — ตรวจ confidence ที่บันทึกไว้
+- Diagram เป็นภาพประกอบ ไม่ใช่ source of truth — ขัดกับ spec.md ให้เชื่อ spec.md
+- ตัว **coder agent ที่อ่าน Issue ไปเขียนโค้ดเป็น phase ถัดไป** ยังไม่อยู่ในระบบนี้

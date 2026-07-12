@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "issues-state.schema.json",
+  "title": ".issues/issues-state.json",
+  "description": "Current snapshot of exported Git Issues per story, per feature-work-git-issue.md section 4.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["storyId", "tracker", "repo", "specSha", "services"],
+  "properties": {
+    "storyId": { "type": "string", "pattern": "^STORY-[0-9]{3,}$" },
+    "tracker": { "type": "string", "enum": ["github", "gitlab"] },
+    "repo": { "type": "string", "minLength": 1 },
+    "specSha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "services": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["not-exported", "exported", "out-of-sync", "closed"] },
+          "scaffoldIssue": { "type": "integer", "minimum": 1 },
+          "scaffoldSpecSha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+          "scaffoldBodyChecksum": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "apis": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["issue", "state", "specSha"],
+              "properties": {
+                "issue": { "type": "integer", "minimum": 1 },
+                "state": { "type": "string", "enum": ["open", "closed"] },
+                "specSha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+                "bodyChecksum": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+                "reworkIssue": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
