@@ -77,6 +77,18 @@ run() {
 
 run mkdir -p "$PIPELINE_DIR" "$AGENTS_DIR" "$COMMANDS_DIR"
 
+# Optional: if the user has Ollama installed, hint at how to use Qwen 3.6 35B Q4
+# with this pipeline. Ollama is NOT a prerequisite -- this is informational only.
+if command -v ollama >/dev/null 2>&1; then
+  echo "-- Ollama detected --"
+  echo "    To use Qwen 3.6 35B Q4 with this pipeline:"
+  echo "      ollama pull qwen3.6:35b-q4"
+  echo "    then copy model-profile.example.yml to model-profile.yml and set"
+  echo "    MODEL_PROFILE=qwen-35b-q4. See HOW-TO-USE.md section"
+  echo "    'การใช้งานกับ Qwen / Ollama'."
+  echo
+fi
+
 echo "-- copying scripts/ and schemas/ --"
 # rm the destination first -- `cp -r src dst` nests src inside an existing
 # dst directory instead of overwriting it, which silently doubles up
@@ -87,6 +99,9 @@ run cp -r "$SOURCE_ROOT/schemas" "$PIPELINE_DIR/schemas"
 if [ "$DRY_RUN" != "1" ]; then
   find "$PIPELINE_DIR/scripts" -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 fi
+
+echo "-- copying model-profile.example.yml --"
+run cp "$SOURCE_ROOT/model-profile.example.yml" "$PIPELINE_DIR/model-profile.example.yml"
 
 # Rewriting is done with Python's literal str.replace, not sed -- sed
 # treats backslashes in the replacement string as escape directives (\U,

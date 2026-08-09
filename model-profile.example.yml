@@ -1,0 +1,38 @@
+# Model profiles for the API Spec Pipeline.
+# Copy this file to model-profile.yml and edit to match your setup.
+# Selected profile is passed to scripts via --profile <name> or read
+# from the MODEL_PROFILE env var.
+#
+# Fields per profile:
+#   per_file_tokens:   max tokens per artifact file (check_budget.py --per-file)
+#   per_bundle_tokens: max tokens for a full API context bundle (check_budget.py --per-bundle)
+#   provider:          ollama | openai-compatible | (informational only for scripts; the
+#                     harness/agent loop uses this to pick the actual model)
+#   model:             model tag the agent harness should dispatch to (informational)
+#   temperature:       informational, passed to the agent prompt contract
+#   notes:             free text
+
+profiles:
+  default:
+    per_file_tokens: 1500
+    per_bundle_tokens: 6000
+    provider: any
+    model: ""
+    temperature: 0.2
+    notes: "Claude Sonnet / GPT-class model. Original budget."
+
+  qwen-35b-q4:
+    per_file_tokens: 1000
+    per_bundle_tokens: 3800
+    provider: ollama
+    model: qwen3.6:35b-q4
+    temperature: 0.1
+    notes: "Qwen 3.6 35B Q4 on Ollama. Tighter budget because effective reasoning drops faster with context size."
+
+  qwen-32b:
+    per_file_tokens: 1100
+    per_bundle_tokens: 4200
+    provider: ollama
+    model: qwen3:32b
+    temperature: 0.1
+    notes: "Qwen 3 32B on Ollama. Slightly more headroom than the Q4 quant."

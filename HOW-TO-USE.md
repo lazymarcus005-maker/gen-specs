@@ -47,6 +47,46 @@ your-project/
 
 ---
 
+# การใช้งานกับ Qwen / Ollama (และ model อื่น ๆ)
+
+## หลักการ
+
+ระบบออกแบบให้ mid-tier LLM ตั้งแต่แรก — **Qwen 3.6 35B Q4** รันได้ แต่ต้องลด size budget และใช้ profile ที่เหมาะกับ reasoning ที่จำกัดกว่า Claude/GPT ทุก script ที่ตรวจ budget รับ `--profile <name>` หรืออ่าน `MODEL_PROFILE` env var
+
+## ขั้นตอนติดตั้ง Ollama + Qwen
+
+```bash
+ollama pull qwen3.6:35b-q4      # หรือ qwen3:32b สำหรับเวอร์ชันไม่ quantize
+ollama run qwen3.6:35b-q4        # ยืนยันว่าทำงานได้
+```
+
+## เลือก profile
+
+1. คัดลอก `model-profile.example.yml` → `model-profile.yml` (ที่ repo root)
+2. แก้ profile `qwen-35b-q4` ให้ตรงกับ model tag ที่ pull ไว้ (ถ้าใช้ชื่ออื่น)
+3. ตั้ง `MODEL_PROFILE=qwen-35b-q4` env var หรือส่ง `--profile qwen-35b-q4` ให้ script ทุกตัว
+
+## ผลกระทบต่อแต่ละส่วน
+
+| ส่วน | ค่า default → qwen-35b-q4 | หมายเหตุ |
+|---|---|---|
+| `check_budget.py --profile qwen-35b-q4` | per-file 1,500 → **1,000**, per-bundle 6,000 → **3,800** | Qwen มี reasoning budget จำกัดกว่า จึงต้อง compact กว่า |
+| `readiness.py --profile qwen-35b-q4` | — | gate sizeBudget ใช้ limit ตาม profile |
+| agent prompt (`.claude/agents/*.md`) | `model:` frontmatter | ตั้งไว้ `qwen3.6:35b-q4` (informational — harness ที่ใช้ต้องอ่านค่านี้ dispatch ให้ถูก) |
+| `spec-run.md` retry loop | 2 → **3 ครั้ง** | Qwen มัก fail validation ด้วยเหตุผลตื้น ๆ (key order, table format) — ระบบส่ง error กลับเข้า prompt ให้แก้เฉพาะจุด |
+
+## การทดสอบ codegen (DoD #12)
+
+รัน `/spec-codegen-test <story-id> <apiId>` เพื่อ spawn `codegen-worker` (ใช้ Qwen) อ่านเฉพาะ spec package แล้ว generate code ไปยัง sandbox — ผ่านเมื่อ Acceptance Criteria ≥80%
+
+## ข้อควรระวัง
+
+- **Qwen 35B Q4 อาจ invent requirement แทนการสร้าง question** — ระบบมี `scripts/check_no_invent.py` ตรวจ token overlap ระหว่าง `requirements.yml` กับ source cache
+- **ผลลัพธ์ non-deterministic** — รันหลายครั้งและดู pass rate จาก `BENCHMARK.md` (ถ้ามี) หรือสร้างใหม่ด้วย `scripts/benchmark.py` (issue item 9 — ยังไม่ implement ในรอบนี้)
+- **ภาษา** — prompt ของ agent เปลี่ยนเป็น English-first แล้ว output จะเป็น English เป็นหลัก (ยกเว้น user-facing question text)
+
+---
+
 # Part 1: API Spec Pipeline (Design → Spec)
 
 ## 1.1 นี่คืออะไร

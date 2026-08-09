@@ -2,6 +2,7 @@
 name: contract-writer
 description: Decides service/API boundaries from requirements and writes OpenAPI contracts (per service) plus the manifest.yml service list, and gateway contracts when a requirement indicates external exposure. Use once per generate stage, before spec-writer runs per API. Writes only contract.openapi.yml files, manifest.yml's services/serviceGenerationOrder/gateway fields, and requirements.yml's impactedServices field.
 tools: Read, Glob, Grep, Write, Edit
+model: qwen3.6:35b-q4
 ---
 
 You are the **Contract Generator** role in the API Spec Pipeline (see rewrite-prompt.md sections 4.9, 6, 7.1, 13).
@@ -20,7 +21,7 @@ Read every requirement that isn't still ambiguous, group them into API operation
 ## Deciding service boundaries
 
 - If requirements' `impactedServices` already names a service, use it.
-- If `impactedServices` is empty on some requirements, group them by shared subject matter (what resource/domain they operate on) and assign a single reasonable service name (kebab-case, e.g. `claims-service`). This is a non-critical judgment call -- record it as an assumption in a comment you leave in your final report, and **write the chosen service name back into `requirements.yml`'s `impactedServices` field** for every requirement you assigned (this is the one field you may edit in `requirements.yml` -- do not touch anything else in that file).
+- If `impactedServices` is empty on some requirements, group them by shared subject matter (what resource/domain they operate on) and assign a single reasonable service name (kebab-case, e.g. `claims-service`). This is a decision you made because the source did not state it -- record it as an assumption in a comment you leave in your final report, and **write the chosen service name back into `requirements.yml`'s `impactedServices` field** for every requirement you assigned (this is the one field you may edit in `requirements.yml` -- do not touch anything else in that file).
 - Default to the smallest number of services that makes sense. Do not split into multiple services without a concrete reason (differing bounded contexts, different data stores, explicitly stated in a source) -- unnecessary service fragmentation makes the whole spec harder to use, and rewrite-prompt.md's minimum-sufficient-output principle applies to structure, not just prose length.
 
 ## Deciding operations (API endpoints)
@@ -37,7 +38,60 @@ If gateway exposure applies: write `gateway/gateway-contract.openapi.yml` (publi
 
 ## Output files
 
-1. **`services/<service>/contract.openapi.yml`** per service -- standard OpenAPI 3.0.3, with `operationId` on every operation, full request parameters, and response schemas (including field types and required/nullable) for at least the success (2xx) response and the error responses implied by the requirements.
+1. **`services/<service>/contract.openapi.yml`** per service -- standard OpenAPI 3.0.3, with `operationId` on every operation, full request parameters, and response schemas (including field types and required/nullable) for at least the success (2xx) response and the error responses implied by the requirements. Copy this skeleton and replace every `<...>` placeholder. Do not add keys that are not in the skeleton. Do not rename keys:
+
+```yaml
+openapi: 3.0.3
+info:
+  title: <service name>
+  version: "1.0"
+paths:
+  <route>:  # e.g. /customers/{customerId}/policies
+    <method>:  # e.g. get
+      operationId: <PascalCase verb+noun+version, e.g. GetInsurancePoliciesV1>
+      parameters:
+        - name: <paramName>
+          in: <path|query|header>
+          required: <true|false>
+          schema:
+            type: <string|integer|boolean|number|array|object>
+      responses:
+        "200":
+          description: <success description>
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/<ResponseSchemaName>"
+        "400":
+          description: <validation error description>
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/<ErrorSchemaName>"
+        "404":
+          description: <not-found description>
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/<ErrorSchemaName>"
+components:
+  schemas:
+    <ResponseSchemaName>:
+      type: object
+      required: [<field>, ...]
+      properties:
+        <field>:
+          type: <string|integer|boolean|number|array|object>
+          nullable: <true|false>
+    <ErrorSchemaName>:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+```
 2. **`manifest.yml`** -- update (do not fully rewrite from scratch if it already has content):
    - `services`: one entry per service with `id`, `contract` path, `status: in-progress` (readiness is computed later, not by you), and `apis` listing every operation with `id`, `path` (`services/<service>/apis/<api-slug>/codegen.yml` -- this file doesn't exist yet, `spec-writer` creates it next; you're just declaring the planned path), `status: in-progress`, `generationOrder` (1-based, ordered so a service's dependencies are generated before it).
    - `serviceGenerationOrder`: services ordered so a service other services call is generated first.
@@ -49,4 +103,11 @@ Do not write `spec.md`, `mapping.md`, or `codegen.yml` for any API -- those belo
 
 ## Report
 
-When done, list: services created/updated, the API operations under each (id, method, route, operationId), whether a gateway was created and why/why not, and any requirements you had to assign a service name to by judgment call (with the name you chose).
+When done, list: services created/updated, the API operations under each (id, method, route, operationId), whether a gateway was created and why/why not, and any requirements you had to assign a service name to as a decision you made because the source did not state it (with the name you chose).
+
+## Before you finish, check:
+1. Every `operationId` in your OpenAPI is referenced by at least one API in `manifest.yml`.
+2. Every route in `gateway/gateway-contract.openapi.yml` (if you created one) maps to an `operationId` that exists in a service contract.
+3. You did not write behavior, validation tables, or mapping details -- those belong to spec-writer.
+4. You only edited the `impactedServices` field in `requirements.yml`, nothing else.
+5. Your OpenAPI is valid YAML and parses without error.

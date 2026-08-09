@@ -52,7 +52,21 @@ def validate_file(path: Path) -> list[str]:
     out = []
     for err in errors:
         json_path = "/".join(str(p) for p in err.absolute_path) or "<root>"
-        out.append(f"{path}: {json_path}: {err.message}")
+        line = f"{path}: {json_path}: {err.message}"
+        if err.validator == "additionalProperties" and isinstance(err.validator_value, bool):
+            # jsonschema's message already names the offending extra properties,
+            # but make the hint explicit for mid-tier LLMs: list which keys were
+            # unexpected at this location.
+            schema_props = (
+                err.schema.get("properties", {}) if isinstance(err.schema, dict) else {}
+            )
+            extras = sorted(
+                p for p in (err.instance.keys() if isinstance(err.instance, dict) else [])
+                if p not in schema_props
+            )
+            if extras:
+                line += f" -- extra properties found: {', '.join(extras)}"
+        out.append(line)
     return out
 
 

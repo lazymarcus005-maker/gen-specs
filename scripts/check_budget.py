@@ -19,11 +19,13 @@ Exit code 0 = within budget. Exit code 1 = at least one violation.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.spec_common import estimate_tokens, iter_artifact_files, load_yaml, rel  # noqa: E402
+from lib import model_profile  # noqa: E402
 
 DEFAULT_PER_FILE_LIMIT = 1500
 DEFAULT_PER_BUNDLE_LIMIT = 6000
@@ -78,23 +80,44 @@ def check_bundles(story_root: Path, limit: int) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--story", required=True, type=Path)
-    parser.add_argument("--per-file", type=int, default=DEFAULT_PER_FILE_LIMIT)
-    parser.add_argument("--per-bundle", type=int, default=DEFAULT_PER_BUNDLE_LIMIT)
+    parser.add_argument("--profile", type=str, default=None,
+                        help="model profile name (see model-profile.yml); overrides MODEL_PROFILE env var")
+    parser.add_argument("--per-file", type=int, default=None,
+                        help="per-file token limit; overrides the profile value")
+    parser.add_argument("--per-bundle", type=int, default=None,
+                        help="per-bundle token limit; overrides the profile value")
     args = parser.parse_args()
 
     story_root = args.story.resolve()
     if not story_root.is_dir():
         parser.error(f"not a directory: {story_root}")
 
-    errors = check_per_file(story_root, args.per_file) + check_bundles(story_root, args.per_bundle)
+    if args.profile is not None:
+        per_file, per_bundle = model_profile.budget_limits(args.profile)
+        profile_name = args.profile
+    elif os.environ.get("MODEL_PROFILE"):
+        profile_name = os.environ["MODEL_PROFILE"]
+        per_file, per_bundle = model_profile.budget_limits(profile_name)
+    else:
+        per_file, per_bundle = DEFAULT_PER_FILE_LIMIT, DEFAULT_PER_BUNDLE_LIMIT
+        profile_name = None
+
+    if args.per_file is not None:
+        per_file = args.per_file
+    if args.per_bundle is not None:
+        per_bundle = args.per_bundle
+
+    errors = check_per_file(story_root, per_file) + check_bundles(story_root, per_bundle)
 
     if errors:
         for line in errors:
             print(line)
-        print(f"\nFAILED: {len(errors)} budget violation(s)")
+        suffix = f" (profile: {profile_name})" if profile_name else ""
+        print(f"\nFAILED: {len(errors)} budget violation(s){suffix}")
         return 1
 
-    print("OK: all files and API context bundles within budget")
+    suffix = f" (profile: {profile_name})" if profile_name else ""
+    print(f"OK: all files and API context bundles within budget{suffix}")
     return 0
 
 

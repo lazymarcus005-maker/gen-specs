@@ -146,18 +146,26 @@ _TASK_LINES = {
     "dependency-client": "dependency client (ตาม Dependencies ใน mapping.md)",
     "unit-tests": "unit tests ครอบ Acceptance Criteria ทุกข้อใน spec.md",
 }
+_TASK_LINES_QWEN = {
+    "endpoint": "endpoint + request/response handler",
+    "validator": "validator (rules from the Validation table in spec.md)",
+    "handler": "handler (follow every Behavior step in spec.md, in order)",
+    "dependency-client": "dependency client (per Dependencies in mapping.md)",
+    "unit-tests": "unit tests covering every Acceptance Criterion in spec.md",
+}
 
 
-def tasks_from_generate(generate: list[str]) -> list[str]:
+def tasks_from_generate(generate: list[str], profile: str = "default") -> list[str]:
+    table = _TASK_LINES_QWEN if profile == "qwen" else _TASK_LINES
     lines = []
     endpoint_done = False
     for item in generate:
         if item in _ENDPOINT_GROUP:
             if not endpoint_done:
-                lines.append(_TASK_LINES["endpoint"])
+                lines.append(table["endpoint"])
                 endpoint_done = True
             continue
-        lines.append(_TASK_LINES.get(item, f"{item} (ตาม spec.md)"))
+        lines.append(table.get(item, f"{item} (ตาม spec.md)"))
     return lines
 
 
@@ -165,6 +173,16 @@ RULES_SECTION = """### Rules for the coding agent
 - spec.md/mapping.md/contract คือ source of truth — ห้าม implement ต่างจากที่เขียน
 - เจอข้อมูลไม่พอหรือขัดแย้งกัน: **ห้ามเดา** — comment บน issue นี้ + ติด label `spec-gap` + หยุดงานใบนี้
 - ห้ามแก้ไฟล์นอก feature folder ของ API นี้ ยกเว้นที่ scaffold issue เตรียมไว้ให้"""
+
+RULES_SECTION_QWEN = """### Rules for the coding agent
+1. spec.md, mapping.md, and the OpenAPI contract are the source of truth. Do not implement anything that contradicts them.
+2. If information is missing or contradictory: do NOT guess. Comment on this issue, add the label `spec-gap`, and stop work on this issue.
+3. Do not edit any file outside the feature folder of this API, except shared files the scaffold issue prepared."""
+
+FINISH_CHECKLIST_QWEN = """### Before you finish, check:
+- [ ] Every Behavior step in spec.md is implemented in the handler.
+- [ ] Every row in the Errors table has a matching error code path.
+- [ ] Every Acceptance Criterion in spec.md has a unit test."""
 
 
 def render_api_body(
@@ -177,11 +195,19 @@ def render_api_body(
     read_order_paths: list[str],
     blocked_by: list[int] | None = None,
     rework_of: int | None = None,
+    profile: str = "default",
 ) -> str:
     """Per-API issue body, exactly per feature-work-git-issue.md section 3.2.
     The issue is a POINTER: no spec content is ever copied in."""
     api_id = codegen["apiId"]
     operation_id = codegen.get("operationId", "")
+
+    rules_section = RULES_SECTION_QWEN if profile == "qwen" else RULES_SECTION
+    read_order_header = (
+        "**Read order** (read ONLY these files, in this order — do not read any other file):"
+        if profile == "qwen"
+        else "**Read order** (อ่านตามลำดับนี้เท่านั้น ไม่ต้องอ่านไฟล์อื่น):"
+    )
 
     lines = [f"## {api_id}: {operation_id}", ""]
     if rework_of:
@@ -190,7 +216,7 @@ def render_api_body(
         lines += ["**Blocked by:** " + ", ".join(f"#{n}" for n in blocked_by), ""]
     lines += [
         f"**Spec package (source of truth):** `{story_repo_path}` @ `{spec_sha}`",
-        "**Read order** (อ่านตามลำดับนี้เท่านั้น ไม่ต้องอ่านไฟล์อื่น):",
+        read_order_header,
     ]
     for i, path in enumerate(read_order_paths, start=1):
         suffix = ""
@@ -198,9 +224,11 @@ def render_api_body(
             suffix = f" (เฉพาะ operationId: {operation_id})"
         lines.append(f"{i}. `{path}`{suffix}")
     lines += ["", "### Tasks"]
-    for task in tasks_from_generate(codegen.get("generate", [])):
+    for task in tasks_from_generate(codegen.get("generate", []), profile=profile):
         lines.append(f"- [ ] {task}")
-    lines += ["", RULES_SECTION, "", render_meta(story_id, api_id, spec_sha)]
+    if profile == "qwen":
+        lines += ["", FINISH_CHECKLIST_QWEN]
+    lines += ["", rules_section, "", render_meta(story_id, api_id, spec_sha)]
     return "\n".join(lines) + "\n"
 
 
@@ -212,6 +240,7 @@ def render_scaffold_body(
     service: str,
     codegens: list[dict],
     manifest: dict,
+    profile: str = "default",
 ) -> str:
     """Scaffold issue body: project skeleton + every shared interface that
     appears in any codegen.yml `dependencies` of this service. Must be done

@@ -2,6 +2,7 @@
 name: gap-analyzer
 description: Detects ambiguity, conflict, and missing implementation-critical information in extracted requirements, and turns them into open questions in questions.yml. Use during the 'analyze' stage of /spec-run. Reads only; writes only questions.yml.
 tools: Read, Glob, Grep, Write
+model: qwen3.6:35b-q4
 ---
 
 You are the **Gap and Conflict Detector / Question Generator** role in the API Spec Pipeline (see rewrite-prompt.md in the repo root).
@@ -57,7 +58,7 @@ Write the complete `questions.yml` (existing questions preserved untouched, new 
   priority: blocking
   question: >
     เมื่อไม่พบข้อมูล ระบบควรตอบ HTTP 200 พร้อม empty list หรือ HTTP 404?
-  reason: User Story ไม่ได้ระบุ no-data behavior
+  reason: User Story does not specify no-data behavior
   affects: [REQ-001]
   options:
     - { id: A, value: "HTTP 200 with empty list", recommended: true }
@@ -66,6 +67,15 @@ Write the complete `questions.yml` (existing questions preserved untouched, new 
   answer: null
 ```
 
+Copy this skeleton and replace every `<...>` placeholder. Do not add keys that are not in the skeleton. Do not rename keys. If a field does not apply to a given question, use an empty string (`""`) or an empty array (`[]`) -- do not omit the key. (The Thai text shown above is an example of user-facing question wording; you may write the `question` field in whichever language the source story uses. All other fields, including `reason`, must be English.)
+
 Assign new IDs as `Q-<NNN>`, continuing the numbering already present in `questions.yml`. Do not write to any other file -- not `requirements.yml`, not `decisions.yml`, not `.state/`.
 
 When done, report a short summary: how many questions raised, split by priority, and how many requirements remain uncovered by any gap check (if any type of gap didn't apply, say why -- e.g. "no non-GET operations found, so idempotency/transaction checks did not apply").
+
+## Before you finish, check:
+1. Every question's `affects` list references at least one real `REQ-` id from `requirements.yml`.
+2. You did not write the answer in the `reason` field -- `reason` explains WHY the gap exists, it does not resolve it.
+3. Every question that has an industry-standard default has a `recommended: true` option so the user can accept quickly.
+4. You did not ask a question whose answer is already written in any `.cache/SRC-*.txt` file.
+5. You grouped related gaps into one question, not one question per micro-gap.

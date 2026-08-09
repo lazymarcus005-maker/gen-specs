@@ -97,6 +97,8 @@ Issue #2  [api]       API-XXX-002: <operationId>     blockedBy: #0 (+ #1 ถ้�
 - **Labels**: `spec-gen`, `service:<name>`, `apiId:<id>`, `type:scaffold|api`
 - บรรทัด `spec-issue-meta` (HTML comment ท้าย body) คือ machine-readable key ที่ script ใช้จับคู่ Issue ↔ API ตอน sync — ห้าม template ไหนละเว้น
 
+> **หมายเหตุ (model ต่าง ๆ)**: `render_api_body(profile="qwen")` ผลิต variant แบบ English-only, compact สำหรับ mid-tier coder agent (เช่น Qwen 3.6 35B Q4) — ดูวิธีใช้ที่ส่วน "การใช้งานกับ Qwen / Ollama" ใน [HOW-TO-USE.md](HOW-TO-USE.md) ตัว template เดิมในส่วนนี้ไม่เปลี่ยน
+
 ---
 
 ## 4. State Design (แยกจาก pipeline เดิมโดยสิ้นเชิง)

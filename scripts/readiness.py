@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_budget  # noqa: E402
 import check_links  # noqa: E402
 import yaml  # noqa: E402
+from lib import model_profile  # noqa: E402
 
 PER_FILE_LIMIT = check_budget.DEFAULT_PER_FILE_LIMIT
 PER_BUNDLE_LIMIT = check_budget.DEFAULT_PER_BUNDLE_LIMIT
@@ -366,7 +367,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--story", required=True, type=Path)
     parser.add_argument("--write", action="store_true", help="persist validation-report.yml and update manifest.yml")
+    parser.add_argument("--profile", type=str, default=None,
+                        help="model profile name (see model-profile.yml); sets PER_FILE/PER_BUNDLE limits from the profile")
     args = parser.parse_args()
+
+    if args.profile is not None:
+        global PER_FILE_LIMIT, PER_BUNDLE_LIMIT
+        PER_FILE_LIMIT, PER_BUNDLE_LIMIT = model_profile.budget_limits(args.profile)
 
     story_root = args.story.resolve()
     if not story_root.is_dir():
