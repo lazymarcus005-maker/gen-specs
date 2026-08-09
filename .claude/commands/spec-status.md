@@ -19,10 +19,11 @@ Steps:
    - Per service: export status (`not-exported` / `exported` / `out-of-sync` / `closed`), scaffold issue number, and per-API issue numbers with their `state` (open/closed) and pinned `specSha`.
    - Compare each pinned `specSha` against current `git rev-parse HEAD`: if they differ, note the service may be out of sync and suggest `/spec-sync-issues <story-id>`.
    - Count open `spec-gap` issues if the tracker is reachable (`gh issue list --repo <repo> --label spec-gap --label spec-gen --state open`); if it isn't reachable, say so instead of guessing. These are questions from coding agents waiting to flow back through `/spec-answer`.
-8. End with one clear line telling the user what to do next:
+8. If `<dir>/requirements.yml` exists and `<dir>/.cache/` contains `SRC-*.txt` files, run `python scripts/check_no_invent.py --story <dir>` and report the result. This flags requirements whose statement has low token-overlap with the sources (catches mid-tier LLMs inventing requirements instead of creating questions). If it flags anything, tell the user those requirements should be reviewed — they may need to become open questions via the gap-analyzer instead.
+9. End with one clear line telling the user what to do next:
    - Open blocking questions exist -> `/spec-answer <story-id> <q-id> <answer>`
    - No blocking questions but stages remain -> `/spec-run <story-id>`
-   - `manifest.yml` status is `codegen-ready` and no `.issues/` yet -> tell them the spec package is ready; point at `manifest.yml` as the entry point, and mention `/spec-export-issues <story-id>` to turn it into Git Issues.
+   - `manifest.yml` status is `codegen-ready` and no `.issues/` yet -> tell them the spec package is ready; point at `manifest.yml` as the entry point, mention `/spec-export-issues <story-id>` to turn it into Git Issues, and `/spec-codegen-test <story-id> <apiId>` to run the codegen acceptance test (DoD #12).
    - Issues exported but pinned SHA behind HEAD -> `/spec-sync-issues <story-id>`.
 
 Do not modify any file in this command.

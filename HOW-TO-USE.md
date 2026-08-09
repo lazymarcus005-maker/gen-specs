@@ -82,7 +82,7 @@ ollama run qwen3.6:35b-q4        # ยืนยันว่าทำงานไ
 ## ข้อควรระวัง
 
 - **Qwen 35B Q4 อาจ invent requirement แทนการสร้าง question** — ระบบมี `scripts/check_no_invent.py` ตรวจ token overlap ระหว่าง `requirements.yml` กับ source cache
-- **ผลลัพธ์ non-deterministic** — รันหลายครั้งและดู pass rate จาก `BENCHMARK.md` (ถ้ามี) หรือสร้างใหม่ด้วย `scripts/benchmark.py` (issue item 9 — ยังไม่ implement ในรอบนี้)
+- **ผลลัพธ์ non-deterministic** — รันหลายครั้งและดู pass rate จาก `BENCHMARK.md` (ถ้ามี) หรือสร้างใหม่ด้วย `scripts/benchmark.py` (เป็น follow-up แยก — ตอนนี้ยังไม่ implement ดูวิธีรัน manual ใน `BENCHMARK.md`)
 - **ภาษา** — prompt ของ agent เปลี่ยนเป็น English-first แล้ว output จะเป็น English เป็นหลัก (ยกเว้น user-facing question text)
 
 ---

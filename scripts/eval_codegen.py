@@ -60,8 +60,11 @@ CODE_EXTENSIONS = {
 
 # HTTP status codes we look for as bare 3-digit tokens in AC text.
 HTTP_STATUS_RE = re.compile(r"\b([1-5][0-9]{2})\b")
-# ALL_CAPS_WITH_UNDERSCORE error codes (at least one underscore, all caps).
-ERROR_CODE_RE = re.compile(r"\b([A-Z][A-Z0-9]*_(?:[A-Z0-9]+_?)+)\b")
+# ALL_CAPS error codes: either multi-word with underscores (VALIDATION_ERROR,
+# CUSTOMER_NOT_FOUND) or a single ALL_CAPS word of length >= 5 (TIMEOUT,
+# ABORTED, FORBIDDEN). Length >= 5 avoids matching common acronyms in prose
+# (API, HTTP, POST, GET, PUT, DELETE, ID, OK) that are not error codes.
+ERROR_CODE_RE = re.compile(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[A-Z][A-Z0-9]{4,})\b")
 # AC line: "- AC-1 (REQ-...): ..." or "AC-1: ..." -- capture id + text.
 AC_LINE_RE = re.compile(r"^\s*[-*]?\s*(AC-[0-9]+)\b[:\s].*$")
 

@@ -110,7 +110,7 @@ run cp "$SOURCE_ROOT/model-profile.example.yml" "$PIPELINE_DIR/model-profile.exa
 # gotcha for arbitrary literal text.
 rewrite_and_copy() {
   local src="$1" dst="$2"
-  python - "$src" "$dst" "$REF_PREFIX" << 'PYEOF'
+  python3 - "$src" "$dst" "$REF_PREFIX" << 'PYEOF'
 import sys
 src, dst, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
 text = open(src, encoding="utf-8").read()
@@ -135,7 +135,7 @@ done
 
 echo "-- merging PostToolUse hook into settings.json --"
 if [ "$DRY_RUN" != "1" ]; then
-  python - "$SETTINGS_FILE" "$HOOK_COMMAND" << 'PYEOF'
+  python3 - "$SETTINGS_FILE" "$HOOK_COMMAND" << 'PYEOF'
 import json
 import sys
 from pathlib import Path

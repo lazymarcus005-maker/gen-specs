@@ -71,14 +71,14 @@ Two sub-steps: contract-writer decides structure once, then spec-writer runs onc
 5. After all `spec-writer` dispatches finish, run:
    - `python scripts/validate_schema.py --story <dir>`
    - `python scripts/check_links.py --story <dir>`
-   - `python scripts/check_budget.py --story <dir>`
+   - `python scripts/check_budget.py --story <dir>` (pass `--profile $MODEL_PROFILE` if the env var is set)
 6. If any fail: `finish-stage generate failed --error "<summary>"`. Finish the stage as failed, then re-dispatch only the specific API(s) whose output failed with the validation errors included in the prompt (prefixed with: 'Your previous output failed validation with these errors: <errors>. Re-write the file fixing ONLY these problems. Do not change anything else.'). Retry up to 3 times total for that stage. Only after 3 consecutive failures, stop and escalate to the user with the diff of all attempts. Do not restart the whole generate stage from scratch on retry.
 7. If all pass: `python scripts/state.py --story <dir> finish-stage generate passed --changed <comma-separated changed files>`.
 
 ## Stage: validate
 
 1. `python scripts/state.py --story <dir> start-stage validate`
-2. Run, in order: `check_links.py`, `check_budget.py`, then `python scripts/readiness.py --story <dir> --write` (this writes `validation-report.yml` and updates `manifest.yml` service/gateway `status` fields).
+2. Run, in order: `check_links.py`, `check_budget.py` (pass `--profile $MODEL_PROFILE` if the env var is set, so the budget gate uses the same limits as the generate stage), then `python scripts/readiness.py --story <dir> --write` (pass `--profile $MODEL_PROFILE` likewise if set; this writes `validation-report.yml` and updates `manifest.yml` service/gateway `status` fields).
 3. If `check_links.py` or `check_budget.py` failed: `finish-stage validate failed --error "<summary>"`, show errors, stop -- these are mechanical failures the generate stage should have caught; report which API needs a `spec-writer`/`contract-writer` re-dispatch to fix.
 4. If both passed (regardless of what `readiness.py` reports -- readiness gates are a business-completeness question, not a validation-mechanics failure): `python scripts/state.py --story <dir> finish-stage validate passed --changed validation-report.yml,manifest.yml`.
 5. Report the readiness result to the user: overall `status` from `validation-report.yml`, which services are `ready` vs `blocked` and why (the specific failing gates), and gateway status if applicable. If `codegen-ready`, tell the user the spec package is ready to hand to a code generator (point at `manifest.yml` as the entry point). If blocked, list exactly what's needed to unblock (usually: answer more questions, or a specific gate's missing detail) and suggest running `/spec-answer` or re-running `/spec-run` after fixing sources.
